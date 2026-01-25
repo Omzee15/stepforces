@@ -1,0 +1,7 @@
+project_id = "bheplhvfieclnaqfjtnx"
+
+[functions.evaluate-step]
+verify_jwt = false
+
+[functions.review-solution]
+verify_jwt = false

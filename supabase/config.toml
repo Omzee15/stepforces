@@ -5,3 +5,6 @@ verify_jwt = false
 
 [functions.review-solution]
 verify_jwt = false
+
+[functions.generate-steps]
+verify_jwt = false

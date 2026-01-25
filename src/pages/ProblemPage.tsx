@@ -18,70 +18,6 @@ import {
   ResizablePanelGroup,
 } from '@/components/ui/resizable';
 
-// Initial mock steps (will be replaced by AI generation)
-const getInitialSteps = (problemId: string): ProblemStep[] => [
-  {
-    id: '1',
-    problem_id: problemId,
-    step_number: 1,
-    title: 'Understand the Input',
-    explanation: 'First, let\'s understand what inputs we\'ll receive and their constraints.',
-    guiding_question: 'What are the input variables and what are their possible ranges?',
-    hint: 'Read the input specification carefully. Note the data types and constraints.',
-    created_at: new Date().toISOString(),
-  },
-  {
-    id: '2',
-    problem_id: problemId,
-    step_number: 2,
-    title: 'Parse the Input',
-    explanation: 'Write the code to read and store the input values.',
-    guiding_question: 'How will you read the input values in Python?',
-    hint: 'Use input() and split() for reading multiple values. Consider map() for type conversion.',
-    created_at: new Date().toISOString(),
-  },
-  {
-    id: '3',
-    problem_id: problemId,
-    step_number: 3,
-    title: 'Identify the Core Logic',
-    explanation: 'Now think about the main algorithm or approach to solve this problem.',
-    guiding_question: 'What mathematical or algorithmic approach will you use?',
-    hint: 'Think about the relationship between the input and expected output.',
-    created_at: new Date().toISOString(),
-  },
-  {
-    id: '4',
-    problem_id: problemId,
-    step_number: 4,
-    title: 'Implement the Solution',
-    explanation: 'Write the core logic based on your identified approach.',
-    guiding_question: 'How do you translate your approach into Python code?',
-    hint: 'Start with the simplest case and build up from there.',
-    created_at: new Date().toISOString(),
-  },
-  {
-    id: '5',
-    problem_id: problemId,
-    step_number: 5,
-    title: 'Handle Edge Cases',
-    explanation: 'Consider special cases that might break your solution.',
-    guiding_question: 'What happens with minimum/maximum values or boundary conditions?',
-    hint: 'Think about edge cases like 0, 1, empty input, or maximum constraints.',
-    created_at: new Date().toISOString(),
-  },
-  {
-    id: '6',
-    problem_id: problemId,
-    step_number: 6,
-    title: 'Output the Result',
-    explanation: 'Format and print the final answer.',
-    guiding_question: 'Does the output format match exactly what\'s required?',
-    hint: 'Check for any specific formatting requirements in the output specification.',
-    created_at: new Date().toISOString(),
-  },
-];
-
 export default function ProblemPage() {
   const { id } = useParams<{ id: string }>();
   const { toast } = useToast();
@@ -98,11 +34,61 @@ export default function ProblemPage() {
   const [solutionReview, setSolutionReview] = useState<SolutionReview | null>(null);
   const [isReviewing, setIsReviewing] = useState(false);
 
+  // Generate steps using AI when problem loads
   useEffect(() => {
-    if (problem) {
-      setSteps(getInitialSteps(problem.id));
-    }
-  }, [problem]);
+    const generateSteps = async () => {
+      if (!problem) return;
+      
+      setIsGeneratingSteps(true);
+      
+      try {
+        const { data, error } = await supabase.functions.invoke('generate-steps', {
+          body: {
+            problemStatement: problem.statement,
+            problemName: problem.name,
+            inputSpec: problem.input_spec,
+            outputSpec: problem.output_spec,
+            samples: problem.samples,
+          },
+        });
+
+        if (error) throw error;
+
+        if (data.steps && Array.isArray(data.steps)) {
+          const generatedSteps: ProblemStep[] = data.steps.map((step: any, index: number) => ({
+            id: String(index + 1),
+            problem_id: problem.id,
+            step_number: step.step_number || index + 1,
+            title: step.title,
+            explanation: null,
+            guiding_question: step.guiding_question,
+            hint: step.hint,
+            created_at: new Date().toISOString(),
+          }));
+          setSteps(generatedSteps);
+        }
+      } catch (error) {
+        console.error('Failed to generate steps:', error);
+        toast({
+          title: "Using default steps",
+          description: "AI step generation failed. Using standard guidance.",
+          variant: "destructive",
+        });
+        // Fallback to basic steps
+        setSteps([
+          { id: '1', problem_id: problem.id, step_number: 1, title: 'Understand the Problem', explanation: null, guiding_question: 'What is the problem asking?', hint: 'Read carefully and identify inputs/outputs.', created_at: new Date().toISOString() },
+          { id: '2', problem_id: problem.id, step_number: 2, title: 'Parse Input', explanation: null, guiding_question: 'How will you read the data?', hint: 'Use input() with appropriate parsing.', created_at: new Date().toISOString() },
+          { id: '3', problem_id: problem.id, step_number: 3, title: 'Design Solution', explanation: null, guiding_question: 'What approach will work?', hint: 'Think about the relationship between input and output.', created_at: new Date().toISOString() },
+          { id: '4', problem_id: problem.id, step_number: 4, title: 'Implement Logic', explanation: null, guiding_question: 'How do you code your approach?', hint: 'Start simple, then optimize.', created_at: new Date().toISOString() },
+          { id: '5', problem_id: problem.id, step_number: 5, title: 'Output Result', explanation: null, guiding_question: 'Does the format match?', hint: 'Check spacing and line breaks.', created_at: new Date().toISOString() },
+        ]);
+      } finally {
+        setIsGeneratingSteps(false);
+      }
+    };
+
+    generateSteps();
+  }, [problem, toast]);
 
   const handleCodeChange = (stepNumber: number, code: string) => {
     setStepCode(prev => ({ ...prev, [stepNumber]: code }));
@@ -259,34 +245,52 @@ export default function ProblemPage() {
                 <TabsContent value="steps" className="flex-1 m-0 overflow-hidden">
                   <ScrollArea className="h-full">
                     <div className="p-4 space-y-4">
-                      {/* Progress indicator */}
-                      <div className="flex items-center gap-2 text-sm text-muted-foreground mb-4">
-                        <div className="flex-1 h-2 rounded-full bg-secondary overflow-hidden">
-                          <div 
-                            className="h-full bg-primary transition-all duration-500"
-                            style={{ width: `${(completedSteps.size / steps.length) * 100}%` }}
-                          />
+                      {isGeneratingSteps ? (
+                        <div className="flex flex-col items-center justify-center py-16 gap-4">
+                          <div className="relative">
+                            <Brain className="h-12 w-12 text-primary animate-pulse" />
+                            <Sparkles className="h-4 w-4 text-accent absolute -top-1 -right-1 animate-bounce" />
+                          </div>
+                          <div className="text-center">
+                            <h3 className="font-medium text-foreground mb-1">Analyzing Problem...</h3>
+                            <p className="text-sm text-muted-foreground">
+                              AI is generating personalized steps for this problem
+                            </p>
+                          </div>
+                          <Loader2 className="h-5 w-5 animate-spin text-muted-foreground" />
                         </div>
-                        <span>{completedSteps.size}/{steps.length} completed</span>
-                      </div>
+                      ) : (
+                        <>
+                          {/* Progress indicator */}
+                          <div className="flex items-center gap-2 text-sm text-muted-foreground mb-4">
+                            <div className="flex-1 h-2 rounded-full bg-secondary overflow-hidden">
+                              <div 
+                                className="h-full bg-primary transition-all duration-500"
+                                style={{ width: `${(completedSteps.size / steps.length) * 100}%` }}
+                              />
+                            </div>
+                            <span>{completedSteps.size}/{steps.length} completed</span>
+                          </div>
 
-                      {/* Steps */}
-                      {steps.map((step, index) => (
-                        <StepBlock
-                          key={step.id}
-                          step={step}
-                          stepIndex={index}
-                          totalSteps={steps.length}
-                          code={stepCode[step.step_number] || ''}
-                          onCodeChange={(code) => handleCodeChange(step.step_number, code)}
-                          completed={completedSteps.has(step.step_number)}
-                          isActive={activeStep === index}
-                          onActivate={() => setActiveStep(index)}
-                          onEvaluate={() => evaluateStep(step.step_number)}
-                          isEvaluating={isEvaluating === step.step_number}
-                          evaluation={stepEvaluations[step.step_number] || null}
-                        />
-                      ))}
+                          {/* Steps */}
+                          {steps.map((step, index) => (
+                            <StepBlock
+                              key={step.id}
+                              step={step}
+                              stepIndex={index}
+                              totalSteps={steps.length}
+                              code={stepCode[step.step_number] || ''}
+                              onCodeChange={(code) => handleCodeChange(step.step_number, code)}
+                              completed={completedSteps.has(step.step_number)}
+                              isActive={activeStep === index}
+                              onActivate={() => setActiveStep(index)}
+                              onEvaluate={() => evaluateStep(step.step_number)}
+                              isEvaluating={isEvaluating === step.step_number}
+                              evaluation={stepEvaluations[step.step_number] || null}
+                            />
+                          ))}
+                        </>
+                      )}
                     </div>
                   </ScrollArea>
                 </TabsContent>

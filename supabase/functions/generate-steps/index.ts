@@ -20,25 +20,21 @@ serve(async (req) => {
 
     const systemPrompt = `You are a coding mentor that helps students learn competitive programming step by step.
 
-Your task is to analyze a problem and break it down into MOLECULAR, extremely granular steps for solving it in Python.
+Your task is to analyze a problem and break it down into clear, focused steps for solving it in Python.
 
 CRITICAL RULES:
-1. Generate 5-10 very small, atomic steps - each step should be ONE tiny action
-2. Break complex logic into the smallest possible pieces
-3. First step is ALWAYS about reading/taking input
-4. Include steps for basic operations like variable creation, comparisons, etc.
-5. Hints should be ONE LINE ONLY - subtle, guiding hints that make students think
-6. Never reveal the solution or algorithm directly
-7. Focus on thinking process, not code
-8. Include a simple explanation of what the problem is asking in plain English
+1. Generate 3-5 focused steps - keep it simple and relevant
+2. Each step should represent a meaningful logical chunk, not micro-actions
+3. First step is about understanding/parsing input
+4. Hints should be ONE LINE ONLY - subtle hints that guide thinking
+5. Never reveal the solution or algorithm directly
+6. Focus on the key insights needed to solve the problem
+7. Include a simple explanation of what the problem is asking in plain English
 
-MOLECULAR STEP EXAMPLES for a simple problem:
-- Step 1: "Take the input" - Read the number from user
-- Step 2: "Store the value" - Save it in a variable  
-- Step 3: "Think about the condition" - What check do we need?
-- Step 4: "Write the check" - Implement the conditional logic
-- Step 5: "Handle true case" - What to output if condition is met
-- Step 6: "Handle false case" - What to output otherwise
+STEP EXAMPLES for the Watermelon problem:
+- Step 1: "Read the input" - Parse the watermelon weight
+- Step 2: "Think about the condition" - When can we split into two even parts?
+- Step 3: "Output the result" - Print YES or NO based on the condition
 
 Your response MUST be a valid JSON object with this exact structure:
 {

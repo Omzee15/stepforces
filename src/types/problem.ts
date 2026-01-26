@@ -14,6 +14,17 @@ export interface Problem {
   solved_count: number;
   created_at: string;
   updated_at: string;
+  generatedSolution?: GeneratedSolution | null;
+}
+
+export interface GeneratedSolution {
+  code: string;
+  explanation: string;
+  approach: string;
+  complexity: {
+    time: string;
+    space: string;
+  };
 }
 
 export interface Sample {

@@ -4,12 +4,15 @@ import { Header } from '@/components/Header';
 import { ProblemStatement } from '@/components/ProblemStatement';
 import { StepBlock } from '@/components/StepBlock';
 import { SolutionReviewPanel } from '@/components/SolutionReviewPanel';
+import { SolutionConfirmationDialog } from '@/components/SolutionConfirmationDialog';
+import { SolutionViewer } from '@/components/SolutionViewer';
 import { supabase } from '@/integrations/supabase/client';
-import { Problem, ProblemStep, StepEvaluation, SolutionReview, Sample } from '@/types/problem';
+import { Problem, ProblemStep, StepEvaluation, SolutionReview, Sample, GeneratedSolution } from '@/types/problem';
+import { generateSolution, isGeminiConfigured } from '@/lib/gemini';
 import { Button } from '@/components/ui/button';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { ScrollArea } from '@/components/ui/scroll-area';
-import { ArrowLeft, Loader2, Sparkles, Code2, Brain, Lightbulb } from 'lucide-react';
+import { ArrowLeft, Loader2, Sparkles, Code2, Brain, Lightbulb, Eye, Lock } from 'lucide-react';
 import { useToast } from '@/hooks/use-toast';
 import {
   ResizableHandle,
@@ -33,6 +36,10 @@ export default function ProblemPage() {
   const [isGeneratingSteps, setIsGeneratingSteps] = useState(false);
   const [solutionReview, setSolutionReview] = useState<SolutionReview | null>(null);
   const [isReviewing, setIsReviewing] = useState(false);
+  const [generatedSolution, setGeneratedSolution] = useState<GeneratedSolution | null>(null);
+  const [isGeneratingSolution, setIsGeneratingSolution] = useState(false);
+  const [showSolutionDialog, setShowSolutionDialog] = useState(false);
+  const [solutionRevealed, setSolutionRevealed] = useState(false);
 
   // Fetch problem from database
   useEffect(() => {
@@ -144,6 +151,44 @@ export default function ProblemPage() {
 
     generateSteps();
   }, [problem, toast]);
+
+  // Generate solution using Google Gemini when problem loads
+  useEffect(() => {
+    const generateProblemSolution = async () => {
+      if (!problem || !isGeminiConfigured()) return;
+      
+      setIsGeneratingSolution(true);
+      
+      try {
+        const solution = await generateSolution(problem);
+        setGeneratedSolution(solution);
+      } catch (error) {
+        console.error('Failed to generate solution:', error);
+        toast({
+          title: "Solution generation failed",
+          description: error instanceof Error ? error.message : "Could not generate solution. Please check your API key.",
+          variant: "destructive",
+        });
+      } finally {
+        setIsGeneratingSolution(false);
+      }
+    };
+
+    generateProblemSolution();
+  }, [problem, toast]);
+
+  const handleShowSolution = () => {
+    setShowSolutionDialog(true);
+  };
+
+  const handleConfirmShowSolution = () => {
+    setSolutionRevealed(true);
+    setShowSolutionDialog(false);
+    toast({
+      title: "Solution revealed",
+      description: "Take your time to understand the approach and implementation.",
+    });
+  };
 
   const handleCodeChange = (stepNumber: number, code: string) => {
     setStepCode(prev => ({ ...prev, [stepNumber]: code }));
@@ -299,6 +344,17 @@ export default function ProblemPage() {
                       <Code2 className="h-4 w-4" />
                       Guided Steps
                     </TabsTrigger>
+                    <TabsTrigger value="solution" className="gap-2 data-[state=active]:bg-secondary">
+                      {solutionRevealed ? (
+                        <Eye className="h-4 w-4" />
+                      ) : (
+                        <Lock className="h-4 w-4" />
+                      )}
+                      Solution
+                      {isGeneratingSolution && (
+                        <Loader2 className="h-3 w-3 animate-spin" />
+                      )}
+                    </TabsTrigger>
                     <TabsTrigger value="review" className="gap-2 data-[state=active]:bg-secondary">
                       <Brain className="h-4 w-4" />
                       Solution Review
@@ -377,6 +433,72 @@ export default function ProblemPage() {
                   </ScrollArea>
                 </TabsContent>
 
+                <TabsContent value="solution" className="flex-1 m-0 overflow-hidden">
+                  <ScrollArea className="h-full">
+                    <div className="p-4">
+                      {!isGeminiConfigured() ? (
+                        <div className="flex flex-col items-center justify-center py-16 gap-4 text-center">
+                          <Lock className="h-12 w-12 text-muted-foreground" />
+                          <div>
+                            <h3 className="font-medium text-foreground mb-2">Gemini API Not Configured</h3>
+                            <p className="text-sm text-muted-foreground max-w-md">
+                              To enable AI-generated solutions, please add your Google Gemini API key to the .env file.
+                            </p>
+                          </div>
+                        </div>
+                      ) : isGeneratingSolution ? (
+                        <div className="flex flex-col items-center justify-center py-16 gap-4">
+                          <div className="relative">
+                            <Brain className="h-12 w-12 text-primary animate-pulse" />
+                            <Sparkles className="h-4 w-4 text-accent absolute -top-1 -right-1 animate-bounce" />
+                          </div>
+                          <div className="text-center">
+                            <h3 className="font-medium text-foreground mb-1">Generating Solution...</h3>
+                            <p className="text-sm text-muted-foreground">
+                              Google Gemini is creating a complete solution with explanation
+                            </p>
+                          </div>
+                          <Loader2 className="h-5 w-5 animate-spin text-muted-foreground" />
+                        </div>
+                      ) : !solutionRevealed ? (
+                        <div className="flex flex-col items-center justify-center py-16 gap-6 text-center">
+                          <div className="h-20 w-20 rounded-full bg-yellow-500/20 flex items-center justify-center">
+                            <Lock className="h-10 w-10 text-yellow-500" />
+                          </div>
+                          <div className="max-w-md">
+                            <h3 className="font-semibold text-xl text-foreground mb-2">Solution Available</h3>
+                            <p className="text-muted-foreground mb-6">
+                              The complete solution has been generated by Google Gemini AI. 
+                              Click the button below to reveal it.
+                            </p>
+                            <Button
+                              onClick={handleShowSolution}
+                              size="lg"
+                              className="gap-2"
+                              disabled={!generatedSolution}
+                            >
+                              <Eye className="h-4 w-4" />
+                              Show Solution
+                            </Button>
+                          </div>
+                          <div className="bg-accent/50 p-4 rounded-lg max-w-md">
+                            <p className="text-sm text-muted-foreground">
+                              💡 <strong>Tip:</strong> Try working through the guided steps first! 
+                              You'll learn more by attempting the problem before viewing the solution.
+                            </p>
+                          </div>
+                        </div>
+                      ) : generatedSolution ? (
+                        <SolutionViewer solution={generatedSolution} />
+                      ) : (
+                        <div className="flex flex-col items-center justify-center py-16 gap-4 text-center">
+                          <p className="text-muted-foreground">Solution not available</p>
+                        </div>
+                      )}
+                    </div>
+                  </ScrollArea>
+                </TabsContent>
+
                 <TabsContent value="review" className="flex-1 m-0 overflow-hidden">
                   <ScrollArea className="h-full">
                     <SolutionReviewPanel
@@ -392,6 +514,13 @@ export default function ProblemPage() {
           </ResizablePanel>
         </ResizablePanelGroup>
       </div>
+
+      {/* Solution Confirmation Dialog */}
+      <SolutionConfirmationDialog
+        open={showSolutionDialog}
+        onOpenChange={setShowSolutionDialog}
+        onConfirm={handleConfirmShowSolution}
+      />
     </div>
   );
 }

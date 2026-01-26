@@ -1,16 +1,15 @@
-import { useState, useEffect, useCallback } from 'react';
+import { useState, useEffect } from 'react';
 import { useParams, Link } from 'react-router-dom';
 import { Header } from '@/components/Header';
 import { ProblemStatement } from '@/components/ProblemStatement';
 import { StepBlock } from '@/components/StepBlock';
 import { SolutionReviewPanel } from '@/components/SolutionReviewPanel';
-import { mockProblems } from '@/data/mockProblems';
-import { ProblemStep, StepEvaluation, SolutionReview } from '@/types/problem';
+import { supabase } from '@/integrations/supabase/client';
+import { Problem, ProblemStep, StepEvaluation, SolutionReview, Sample } from '@/types/problem';
 import { Button } from '@/components/ui/button';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { ScrollArea } from '@/components/ui/scroll-area';
-import { ArrowLeft, Loader2, Sparkles, BookOpen, Code2, Brain } from 'lucide-react';
-import { supabase } from '@/integrations/supabase/client';
+import { ArrowLeft, Loader2, Sparkles, Code2, Brain, Lightbulb } from 'lucide-react';
 import { useToast } from '@/hooks/use-toast';
 import {
   ResizableHandle,
@@ -22,9 +21,10 @@ export default function ProblemPage() {
   const { id } = useParams<{ id: string }>();
   const { toast } = useToast();
   
-  const problem = mockProblems.find(p => p.id === id);
-  
+  const [problem, setProblem] = useState<Problem | null>(null);
+  const [isLoadingProblem, setIsLoadingProblem] = useState(true);
   const [steps, setSteps] = useState<ProblemStep[]>([]);
+  const [simpleExplanation, setSimpleExplanation] = useState<string | null>(null);
   const [stepCode, setStepCode] = useState<Record<number, string>>({});
   const [stepEvaluations, setStepEvaluations] = useState<Record<number, StepEvaluation>>({});
   const [completedSteps, setCompletedSteps] = useState<Set<number>>(new Set());
@@ -33,6 +33,55 @@ export default function ProblemPage() {
   const [isGeneratingSteps, setIsGeneratingSteps] = useState(false);
   const [solutionReview, setSolutionReview] = useState<SolutionReview | null>(null);
   const [isReviewing, setIsReviewing] = useState(false);
+
+  // Fetch problem from database
+  useEffect(() => {
+    const fetchProblem = async () => {
+      if (!id) return;
+      
+      setIsLoadingProblem(true);
+      try {
+        const { data, error } = await supabase
+          .from('problems')
+          .select('*')
+          .eq('id', id)
+          .maybeSingle();
+
+        if (error) throw error;
+        
+        if (data) {
+          setProblem({
+            id: data.id,
+            contest_id: data.contest_id,
+            index: data.index,
+            name: data.name,
+            rating: data.rating,
+            tags: data.tags || [],
+            statement: data.statement,
+            input_spec: data.input_spec,
+            output_spec: data.output_spec,
+            samples: (data.samples as unknown as Sample[]) || [],
+            time_limit: data.time_limit,
+            memory_limit: data.memory_limit,
+            solved_count: data.solved_count || 0,
+            created_at: data.created_at,
+            updated_at: data.updated_at,
+          });
+        }
+      } catch (error) {
+        console.error('Failed to fetch problem:', error);
+        toast({
+          title: "Error loading problem",
+          description: "Could not load the problem. Please try again.",
+          variant: "destructive",
+        });
+      } finally {
+        setIsLoadingProblem(false);
+      }
+    };
+
+    fetchProblem();
+  }, [id, toast]);
 
   // Generate steps using AI when problem loads
   useEffect(() => {
@@ -53,6 +102,11 @@ export default function ProblemPage() {
         });
 
         if (error) throw error;
+
+        // Set simple explanation if available
+        if (data.simple_explanation) {
+          setSimpleExplanation(data.simple_explanation);
+        }
 
         if (data.steps && Array.isArray(data.steps)) {
           const generatedSteps: ProblemStep[] = data.steps.map((step: any, index: number) => ({
@@ -75,12 +129,13 @@ export default function ProblemPage() {
           variant: "destructive",
         });
         // Fallback to basic steps
+        setSimpleExplanation("Read the problem carefully and solve it step by step.");
         setSteps([
-          { id: '1', problem_id: problem.id, step_number: 1, title: 'Understand the Problem', explanation: null, guiding_question: 'What is the problem asking?', hint: 'Read carefully and identify inputs/outputs.', created_at: new Date().toISOString() },
-          { id: '2', problem_id: problem.id, step_number: 2, title: 'Parse Input', explanation: null, guiding_question: 'How will you read the data?', hint: 'Use input() with appropriate parsing.', created_at: new Date().toISOString() },
-          { id: '3', problem_id: problem.id, step_number: 3, title: 'Design Solution', explanation: null, guiding_question: 'What approach will work?', hint: 'Think about the relationship between input and output.', created_at: new Date().toISOString() },
-          { id: '4', problem_id: problem.id, step_number: 4, title: 'Implement Logic', explanation: null, guiding_question: 'How do you code your approach?', hint: 'Start simple, then optimize.', created_at: new Date().toISOString() },
-          { id: '5', problem_id: problem.id, step_number: 5, title: 'Output Result', explanation: null, guiding_question: 'Does the format match?', hint: 'Check spacing and line breaks.', created_at: new Date().toISOString() },
+          { id: '1', problem_id: problem.id, step_number: 1, title: 'Take the Input', explanation: null, guiding_question: 'How will you read the input?', hint: 'Use input() to read from stdin.', created_at: new Date().toISOString() },
+          { id: '2', problem_id: problem.id, step_number: 2, title: 'Store the Value', explanation: null, guiding_question: 'What variable will hold your data?', hint: 'Convert to the right data type.', created_at: new Date().toISOString() },
+          { id: '3', problem_id: problem.id, step_number: 3, title: 'Think About Logic', explanation: null, guiding_question: 'What condition needs to be checked?', hint: 'What makes the answer YES vs NO?', created_at: new Date().toISOString() },
+          { id: '4', problem_id: problem.id, step_number: 4, title: 'Implement the Check', explanation: null, guiding_question: 'How do you write this condition?', hint: 'Use an if statement.', created_at: new Date().toISOString() },
+          { id: '5', problem_id: problem.id, step_number: 5, title: 'Output Result', explanation: null, guiding_question: 'What should be printed?', hint: 'Match the expected output format.', created_at: new Date().toISOString() },
         ]);
       } finally {
         setIsGeneratingSteps(false);
@@ -178,13 +233,25 @@ export default function ProblemPage() {
 
   const allStepsCompleted = completedSteps.size === steps.length && steps.length > 0;
 
+  if (isLoadingProblem) {
+    return (
+      <div className="min-h-screen bg-background">
+        <Header />
+        <div className="container mx-auto px-4 py-16 text-center">
+          <Loader2 className="h-8 w-8 animate-spin text-primary mx-auto mb-4" />
+          <p className="text-muted-foreground">Loading problem...</p>
+        </div>
+      </div>
+    );
+  }
+
   if (!problem) {
     return (
       <div className="min-h-screen bg-background">
         <Header />
         <div className="container mx-auto px-4 py-16 text-center">
           <h2 className="text-2xl font-bold text-foreground mb-4">Problem not found</h2>
-          <Link to="/">
+          <Link to="/problems">
             <Button variant="outline" className="gap-2">
               <ArrowLeft className="h-4 w-4" />
               Back to Problems
@@ -203,7 +270,7 @@ export default function ProblemPage() {
         {/* Breadcrumb */}
         <div className="border-b border-border px-4 py-2">
           <Link 
-            to="/" 
+            to="/problems" 
             className="inline-flex items-center gap-2 text-sm text-muted-foreground hover:text-foreground transition-colors"
           >
             <ArrowLeft className="h-4 w-4" />
@@ -261,6 +328,21 @@ export default function ProblemPage() {
                         </div>
                       ) : (
                         <>
+                          {/* Simple Explanation Box */}
+                          {simpleExplanation && (
+                            <div className="p-4 rounded-lg bg-accent/10 border border-accent/20 mb-4">
+                              <div className="flex items-start gap-3">
+                                <div className="h-8 w-8 rounded-lg bg-accent/20 flex items-center justify-center flex-shrink-0">
+                                  <Lightbulb className="h-4 w-4 text-accent" />
+                                </div>
+                                <div>
+                                  <h4 className="font-medium text-accent mb-1">What this problem is asking</h4>
+                                  <p className="text-sm text-muted-foreground">{simpleExplanation}</p>
+                                </div>
+                              </div>
+                            </div>
+                          )}
+
                           {/* Progress indicator */}
                           <div className="flex items-center gap-2 text-sm text-muted-foreground mb-4">
                             <div className="flex-1 h-2 rounded-full bg-secondary overflow-hidden">

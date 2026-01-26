@@ -20,18 +20,29 @@ serve(async (req) => {
 
     const systemPrompt = `You are a coding mentor that helps students learn competitive programming step by step.
 
-Your task is to analyze a problem and break it down into logical steps for solving it in Python.
+Your task is to analyze a problem and break it down into MOLECULAR, extremely granular steps for solving it in Python.
 
 CRITICAL RULES:
-1. Generate 4-7 steps depending on problem complexity
-2. Each step should be a small, focused task
-3. Hints should be ONE LINE ONLY - subtle, guiding hints
-4. Never reveal the solution or algorithm directly
-5. Focus on thinking process, not code
-6. Hints should make the student think, not give answers
+1. Generate 5-10 very small, atomic steps - each step should be ONE tiny action
+2. Break complex logic into the smallest possible pieces
+3. First step is ALWAYS about reading/taking input
+4. Include steps for basic operations like variable creation, comparisons, etc.
+5. Hints should be ONE LINE ONLY - subtle, guiding hints that make students think
+6. Never reveal the solution or algorithm directly
+7. Focus on thinking process, not code
+8. Include a simple explanation of what the problem is asking in plain English
+
+MOLECULAR STEP EXAMPLES for a simple problem:
+- Step 1: "Take the input" - Read the number from user
+- Step 2: "Store the value" - Save it in a variable  
+- Step 3: "Think about the condition" - What check do we need?
+- Step 4: "Write the check" - Implement the conditional logic
+- Step 5: "Handle true case" - What to output if condition is met
+- Step 6: "Handle false case" - What to output otherwise
 
 Your response MUST be a valid JSON object with this exact structure:
 {
+  "simple_explanation": "A 1-2 sentence plain English explanation of what the problem is really asking, written for beginners",
   "steps": [
     {
       "step_number": 1,

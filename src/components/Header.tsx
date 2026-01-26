@@ -1,7 +1,10 @@
-import { Link } from 'react-router-dom';
-import { Code2, Sparkles } from 'lucide-react';
+import { Link, useLocation } from 'react-router-dom';
+import { Code2, Sparkles, Library } from 'lucide-react';
+import { cn } from '@/lib/utils';
 
 export function Header() {
+  const location = useLocation();
+  
   return (
     <header className="sticky top-0 z-50 glass-panel border-b">
       <div className="container mx-auto px-4 h-16 flex items-center justify-between">
@@ -20,9 +23,15 @@ export function Header() {
         
         <nav className="flex items-center gap-6">
           <Link 
-            to="/" 
-            className="text-sm text-muted-foreground hover:text-foreground transition-colors"
+            to="/problems" 
+            className={cn(
+              "flex items-center gap-2 text-sm transition-colors",
+              location.pathname === '/problems' 
+                ? "text-primary font-medium" 
+                : "text-muted-foreground hover:text-foreground"
+            )}
           >
+            <Library className="h-4 w-4" />
             Problems
           </Link>
           <a 
